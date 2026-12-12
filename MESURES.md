@@ -8,7 +8,7 @@ Depuis la racine des sources construites en Debug, lancer `Build/Bin/Debug-Windo
 
 | Membre | Date et machine | Moyenne, min, max (ms) | Lien vers le CSV brut |
 | --- | --- | --- | --- |
-| Anthony | À relever | | |
+| Anthony |  | | |
 | Scintyche Joyce | À relever | | |
 | Christian | À relever | | |
 
