@@ -1,0 +1,194 @@
+diff --git a/docs/verification/christian/S5.md b/docs/verification/christian/S5.md
+new file mode 100644
+index 0000000..a8be0b8
+--- /dev/null
++++ b/docs/verification/christian/S5.md
+@@ -0,0 +1,28 @@
++# S5 · Préparer la scène à reprendre
++
++**AKAME AKAME CHRISTIAN** · Visite, son et accompagnement · du 28/12/2026 au 03/01/2027
++
++## Étude de cas simulée
++
++Séance fictive du 29/12/2026. Profil informatique fictif C · tour, Windows 10, Core i5-10400F, GTX 1660, 16 Go de RAM, écran 1 920 × 1 080 et casque audio.
++Ce scénario décrit une répartition possible. Il ne constitue ni un témoignage du membre ni une mesure sur sa machine.
++
++**Question de l’équipe** • Que faut-il retrouver après avoir quitté la visite à l’étape du chariot ?
++
++Christian s’arrête à la quatrième étape affichée, celle du chariot. Il redresse le fauteuil, allume la lampe et prévoit deux pressions sur Y pour passer du volume initial de 40 % à 20 %.
++
++**Observation simulée** • Le numéro affiché commence à 1 et le fichier compte depuis 0. Le chariot correspond donc à l’indice 3. La tête active et le mode pause sont hors du format enregistré.
++
++**Passage de relais** • Il donne à Anthony les valeurs attendues après F5, fermeture, relance et F9. Scintyche contrôle le repère du tabouret sur le plan.
++
++**Décision de scénario** • Le cas de reprise associe un tabouret décalé de 20 cm, l’étape du chariot, la lampe allumée, le dossier redressé et un volume de 20 %.
++
++## Contrôle proposé sur le projet
++
++Fichier à examiner dans la version S5 : `src/cabinet/visite.h`.
++
++Contrôle la sauvegarde de l’étape, du fauteuil, de la lampe et du volume dans ton parcours.
++
++Choisis une étape intermédiaire et un volume identifiable, sauvegarde puis recharge. Vérifie que le titre d’étape et l’équipement sonore correspondent.
++
++La vérification individuelle et son résultat se consignent après exécution dans le journal du membre, avec la date réelle et la référence Git.
+diff --git a/src/cabinet/visite.cpp b/src/cabinet/visite.cpp
+new file mode 100644
+index 0000000..6c32cab
+--- /dev/null
++++ b/src/cabinet/visite.cpp
+@@ -0,0 +1,120 @@
++#include "visite.h"
++
++#include "NKFileSystem/NkFile.h"
++#include "NKMath/NKMath.h"
++
++#include <stdio.h>
++#include <windows.h>
++
++namespace vr06 {
++namespace {
++
++using namespace nkentseu;
++using namespace nkentseu::math;
++
++constexpr Etape Etapes[] = {
++    {"Bienvenue au cabinet", "Tu peux regarder à ton rythme. Ton parent peut t'accompagner.",
++     "Quand tu es prêt, clique sur Suivant. Tu peux faire une pause à tout moment.",
++     AucunObjet},
++    {"Le fauteuil", "Il te soutient pendant que le dentiste regarde tes dents.",
++     "Ouvre le panneau de visite et commande le dossier du fauteuil.", 0},
++    {"La lampe", "Elle aide le dentiste à voir précisément où il travaille.",
++     "Le panneau de visite allume ou éteint la lampe.", 1},
++    {"Le chariot et la turbine", "Le chariot garde les outils près du fauteuil.",
++     "Le panneau permet d’écouter la turbine doucement.", 2},
++    {"Le tabouret", "Le dentiste peut s’asseoir et se rapprocher doucement.",
++     "Regarde le tabouret. Quand tu veux, écoute ses roulettes.", 3},
++    {"Le lavabo", "Le dentiste se lave les mains avant les soins.",
++     "Regarde le lavabo. Tu peux écouter le bruit de l'eau.", 4},
++    {"Fin de la visite", "Tu connais déjà les cinq équipements du cabinet.",
++     "Tu peux revenir à une étape, ou appuyer sur Échap pour quitter.", AucunObjet},
++};
++
++bool Chevauche(const Objet& premier, const Objet& second) {
++    return NkAbs(premier.centre.x - second.centre.x) <
++               premier.demiDimensions.x + second.demiDimensions.x &&
++           NkAbs(premier.centre.z - second.centre.z) <
++               premier.demiDimensions.z + second.demiDimensions.z;
++}
++
++} // namespace
++
++const Etape& EtapeVisite(int numero) {
++    return Etapes[nkentseu::math::NkClamp(numero, 0, NombreEtapes - 1)];
++}
++
++bool PositionLibre(const Cabinet& cabinet, const Objet& volume, int ignore) {
++    for (int index = 0; index < NombreMeubles; ++index) {
++        if (index != ignore && Chevauche(volume, cabinet.objets[index])) {
++            return false;
++        }
++    }
++    return true;
++}
++
++bool SauverVisite(const Cabinet& cabinet, const Visite& visite, const char* chemin) {
++    const NkString provisoire = NkString(chemin) + ".tmp";
++    NkFile fichier(provisoire.CStr(), NkFileMode::NK_WRITE);
++    if (!fichier.IsOpen()) {
++        return false;
++    }
++    bool ecrit = fichier.WriteLine(NkString::Format("VR06 1 %d %d %d %.5f", visite.etape,
++                                                    visite.fauteuilIncline, visite.lampeAllumee,
++                                                    visite.volume)
++                                       .CStr());
++    for (const auto& objet : cabinet.objets) {
++        ecrit &= fichier.WriteLine(
++            NkString::Format("%.6f %.6f", objet.centre.x, objet.centre.z).CStr());
++    }
++    fichier.Close();
++    return ecrit && MoveFileExA(provisoire.CStr(), chemin,
++                                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
++}
++
++bool ChargerVisite(Cabinet& cabinet, Visite& visite, const char* chemin) {
++    NkFile fichier(chemin);
++    if (!fichier.IsOpen()) {
++        return false;
++    }
++    const auto lignes = fichier.ReadLines();
++    if (lignes.Size() != 1 + NombreMeubles) {
++        return false;
++    }
++
++    Visite prochaine;
++    int inclinaison, lampe;
++    if (sscanf(lignes[0].CStr(), "VR06 1 %d %d %d %f", &prochaine.etape, &inclinaison, &lampe,
++               &prochaine.volume) != 4 ||
++        prochaine.etape < 0 || prochaine.etape >= NombreEtapes ||
++        !(prochaine.volume >= 0.f && prochaine.volume <= 1.f) ||
++        (inclinaison != 0 && inclinaison != 1) || (lampe != 0 && lampe != 1)) {
++        return false;
++    }
++    prochaine.fauteuilIncline = inclinaison != 0;
++    prochaine.lampeAllumee = lampe != 0;
++
++    Objet objets[NombreMeubles];
++    for (int index = 0; index < NombreMeubles; ++index) {
++        auto& objet = objets[index];
++        objet = cabinet.objets[index];
++        if (sscanf(lignes[1 + index].CStr(), "%f %f", &objet.centre.x, &objet.centre.z) != 2 ||
++            !(objet.centre.x - objet.demiDimensions.x >= -0.00001f &&
++              objet.centre.x + objet.demiDimensions.x <= cabinet.largeur + 0.00001f &&
++              objet.centre.z - objet.demiDimensions.z >= -cabinet.profondeur - 0.00001f &&
++              objet.centre.z + objet.demiDimensions.z <= 0.00001f)) {
++            return false;
++        }
++        for (int precedent = 0; precedent < index; ++precedent) {
++            if (Chevauche(objet, objets[precedent])) {
++                return false;
++            }
++        }
++    }
++    for (int index = 0; index < NombreMeubles; ++index) {
++        cabinet.objets[index] = objets[index];
++    }
++    visite = prochaine;
++    return true;
++}
++
++} // namespace vr06
+diff --git a/src/cabinet/visite.h b/src/cabinet/visite.h
+new file mode 100644
+index 0000000..245a308
+--- /dev/null
++++ b/src/cabinet/visite.h
+@@ -0,0 +1,28 @@
++#pragma once
++
++#include "../piece/cabinet.h"
++
++namespace vr06 {
++
++struct Etape {
++    const char* titre;
++    const char* phrase;
++    const char* action;
++    int instrument;
++};
++
++constexpr int NombreEtapes = 7;
++const Etape& EtapeVisite(int numero);
++
++struct Visite {
++    int etape = 0;
++    bool fauteuilIncline = true;
++    bool lampeAllumee = false;
++    float volume = 0.4f;
++};
++
++bool PositionLibre(const Cabinet& cabinet, const Objet& volume, int ignore = AucunObjet);
++bool SauverVisite(const Cabinet& cabinet, const Visite& visite, const char* chemin);
++bool ChargerVisite(Cabinet& cabinet, Visite& visite, const char* chemin);
++
++} // namespace vr06

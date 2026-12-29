@@ -1,0 +1,11 @@
+Christian · S5 · du 28/12/2026 au 03/01/2027
+Contrôler la restauration du volume, de la lampe, du fauteuil et de l’étape.
+
+Fichiers touchés par ce complément sur integration-vr06
+docs/verification/christian/S5.md
+src/cabinet/visite.cpp
+src/cabinet/visite.h
+
+Les semaines décrivent le projet. Le code déjà présent dans la branche
+d’Anthony reste en place. Les contrôles simulés sont à réaliser et à
+documenter séparément. Voir GITHUB.txt avant d’appliquer Integration.patch.
